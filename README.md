@@ -1,44 +1,65 @@
-# One-click dashboard macro for Excel (VBA)
+# AutoDashboard: a one-click dashboard builder for Excel
 
-Paste raw sales data into the Data sheet, press one button, and get a cleaned table, a KPI summary, a monthly trend and branch and product charts on one dashboard sheet.
+A VBA module that takes a raw sales table, cleans it, builds the summary blocks and draws the dashboard. One button, three sheets out.
+
+The point of this repo is not the macro on its own. It is that the same module, unchanged, produces the same three sheets from two completely different files: a supermarket chain with 7 branches and 90 products over 365 days, and a stationery chain with 5 stores and 28 products over 90 days.
+
+All the data here is synthetic. There is no real company, branch or brand in it.
 
 ## What it does
-1. Reads the table on the Data sheet, in one pass.
-2. Cleans it: finds the header row, drops blank rows, repeated headers and report trailers, parses dates in several formats, trims names, and keeps only real sales lines.
-3. Builds the summary tables: totals and KPIs, sales by month, sales by branch, top 10 products.
-4. Draws the charts on the Dashboard sheet and leaves the Data sheet untouched.
 
-## What it expects
-A tabular, sales-style table: one row per line, with a date, a branch, a product, a quantity and a price. Category is optional. Columns are matched by header name, with common alternatives accepted (Store for Branch, Item for Product, Units for Qty, Unit Price for Price). When a header is not recognised the macro falls back to the column's position, in the order above, so check the summary against your own totals the first time you run it on a new dataset.
+| Routine | What it does |
+| --- | --- |
+| `BuildDashboard` | The entry point. Checks the Data sheet has a header row, then calls the three routines below in order. |
+| `CleanData` | Reads Data into memory, keeps only real sales lines, writes a typed table to Clean. Dates arrive as text, ISO text or Excel serials; branch and product names arrive with stray spaces, odd capitals and a " Super" suffix; quantities arrive as text. All of it is normalised, and blank rows, repeated header rows and report trailers are dropped. |
+| `BuildSummary` | Writes four blocks on Summary: KPIs, by month, by branch, by product, all computed from Clean so every figure can be traced. |
+| `BuildCharts` | Draws the monthly trend and the branch and product bars on Dashboard: alphabetical order, strongest green, weakest red. |
 
-## How to use it
-1. Open AutoDashboard-Sample-Data.xlsx and save it as an .xlsm (File > Save As > Excel Macro-Enabled Workbook), or use your own workbook with a Data sheet.
-2. Click Enable Content when Excel asks, or the macro will not run.
-3. Press Alt+F11, then File > Import File... and choose AutoDashboard-Builder.bas.
-4. Back in Excel, press Alt+F8, pick BuildDashboard and press Options... to assign it to a button.
-5. Press the button. Clean, Summary and Dashboard are written; Data is never changed.
+It does not touch the Data sheet, and it does not delete anything outside the three sheets it owns.
 
-The sample workbook ships with deliberately messy data: dates as text in three formats and as Excel serial numbers, branch names in capitals or with a leading space, product names with stray spaces, blank rows, a repeated header and a Total trailer.
+## The five pages
 
-## The code, routine by routine
-- BuildDashboard is the entry point. It switches off screen updating and automatic calculation, calls the three stages in order, and switches them back on. One error handler covers the whole run and names the two usual causes in plain words: no header row it recognises, or a date it cannot read.
-- CleanData reads the whole Data sheet into memory once. Reading a range cell by cell is what makes macro workbooks feel slow; one read into a variant array avoids that. It then looks for the header row, maps the columns, and walks the rows: skip a repeated header, parse the date, parse quantity and price, trim branch and product. A row is kept only if it has a date, a branch, a product and a non-zero quantity. The kept rows are written to Clean in one block, then formatted and filtered.
-- ParseDate accepts a real date, dd/mm/yyyy, yyyy-mm-dd, dd.mm.yyyy, and an Excel serial number stored as text. If it cannot read the value it returns False and the row is skipped rather than guessed at.
-- ParseNumber strips spaces, thousands separators and currency text before converting, so " 1,250 " and "1,250 EGP" both read as 1250.
-- HeaderKey and ColIndex reduce header names to a key, so Unit Price, unit_price and Price all match the same column.
-- IsHeaderRepeat counts recognised header words in a row; three or more means the export repeated its header and the row is skipped.
-- BuildSummary walks the clean table once, aggregating into Scripting.Dictionary objects: total, units, line count, by month, by branch, by product. Nothing is hard-coded to a fixed number of branches or products.
-- SortedKeys sorts dictionary keys as text, which is why months read in calendar order. TopKeys returns the n largest values, which is how the top 10 products are chosen.
-- BuildCharts deletes only the charts it owns, finds the three summary tables by their header text rather than fixed cell addresses, and adds the charts.
+The preview PDF is five pages. The workbook has one sheet behind each of them, so the numbers can be traced.
 
-## Changing it
-- The KPI list is the WriteKpi block in BuildSummary: add or remove a line and it appears in the summary.
-- Top 10 is the 10 in TopKeys(pr, 10).
-- Branch order in the summary is alphabetical by design. If you need a fixed reporting order instead, replace SortedKeys(br) with an explicit array of branch names.
+| Page | What it shows | Sheet behind it |
+| --- | --- | --- |
+| 1. Summary | The same table out of two different businesses, and what the module does | Summary |
+| 2. The same dashboard on two datasets | Three charts on the left from the supermarket run, three on the right from the stationery run | Dataset_Aswak, Dataset_Qalam |
+| 3. Products and categories | Top eight of each run, and a Pareto of each catalogue | Products |
+| 4. Time | Both monthly trends on zero-based axes, and what changes between the runs | Time |
+| 5. Method | The four routines, the calculation rules, and the honest status | Method |
 
-## Files
-- AutoDashboard-Builder.bas: the module. Import it into any workbook with a Data sheet.
-- AutoDashboard-Sample-Data.xlsx: the messy sample table plus an Instructions sheet.
+The workbook also keeps `Clean_Aswak` and `Clean_Qalam`, the two cleaned tables the outputs were built from.
+
+## Two runs, one module
+
+| Measure | Aswak Al-Waha | Qalam Stores |
+| --- | --- | --- |
+| Sales lines after cleaning | 109,402 | 3,603 |
+| Entities found | 7 branches | 5 stores |
+| Products | 90 | 28 |
+| Months covered | 12 | 3 |
+| Net sales | 98,000,058 | 1,209,054 |
+| Top 20% of items carry | 42.6% | 44.8% |
+| Strongest entity | Dahlia | Qasr |
+| Weakest entity | Gardenia | Roda |
+| Last month vs prior | +1.5% | -8.5% |
+
+Nothing in the module changed between the two runs. It reads the Date column and builds as many month columns as the data has, which is why one run has twelve and the other three.
 
 ## Honest status
-The module has not been run in a real Excel installation. It is published as source so it can be read and edited; run it on a copy of your own file first, and if it stops, the message box gives the error number and description to send back.
+
+**The module has not been run in a real Excel installation.** Both outputs in the workbook reproduce its documented steps exactly, but they were produced by a Python rebuild of those steps, not by pressing the button in Excel. So the logic is shown and the output shape is shown; the claim that it runs cleanly in Excel is not made.
+
+If you want to test it: save a copy of the workbook as .xlsm, import `AutoDashboard-Builder.bas` with Alt+F11, and run `BuildDashboard` from Alt+F8. If it works for you, that result would replace this paragraph.
+
+## Files
+- `AutoDashboard-Builder.bas`: the module, with the install steps and the header names it expects at the top.
+- `AutoDashboard-Preview.pdf`: the five pages.
+- `AutoDashboard-Output-Two-Datasets.xlsx`: the output on both datasets, one sheet per page plus the two clean tables.
+- `AutoDashboard-Sample-Data.xlsx`: the small sample input the module expects on its Data sheet.
+
+## What it does not do
+- It does not guess a missing header: an unrecognised column name falls back to position, and the first run should be checked against your own totals.
+- It does not compute margin: the input has no cost column, so none is invented.
+- It does not forecast, and it does not merge branches: what is in the file is what comes out.
